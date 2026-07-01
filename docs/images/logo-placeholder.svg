@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <rect width="180" height="180" fill="#1e1e2e" rx="24"/>
+  <text x="90" y="85" font-family="monospace" font-size="40" fill="#89b4fa" text-anchor="middle" font-weight="bold">PM</text>
+  <text x="90" y="115" font-family="monospace" font-size="12" fill="#6c7086" text-anchor="middle">PrimeMind AI</text>
+  <rect x="45" y="130" width="90" height="4" rx="2" fill="#a6e3a1" opacity="0.6"/>
+  <circle cx="60" cy="145" r="4" fill="#89b4fa" opacity="0.8"/>
+  <circle cx="90" cy="148" r="4" fill="#a6e3a1" opacity="0.8"/>
+  <circle cx="120" cy="142" r="4" fill="#f9e2af" opacity="0.8"/>
+</svg>

@@ -1,0 +1,122 @@
+# PrimeMind AI — Architecture
+
+## System Overview
+
+PrimeMind AI is a full-stack application with a Python/FastAPI backend and Next.js/React frontend. The backend implements a modular multi-agent AI system where specialized agents communicate through a message bus and coordinate via a consensus engine.
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                    Frontend (Next.js 15)                 │
+│  Landing │ Auth │ Dashboard │ Goals │ Tasks │ ...       │
+└──────────────────────┬──────────────────────────────────┘
+                       │ HTTP/JSON (REST)
+                       ▼
+┌─────────────────────────────────────────────────────────┐
+│              Backend (FastAPI + Uvicorn)                 │
+│                                                         │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐              │
+│  │ Auth API │  │ CRUD API │  │  Agent   │              │
+│  │  /auth   │  │/goals,   │  │  APIs    │              │
+│  │          │  │/tasks,.. │  │/workflow │              │
+│  └──────────┘  └──────────┘  └────┬─────┘              │
+│                                    │                     │
+│  ┌─────────────────────────────────▼──────────────────┐ │
+│  │                 Message Bus                         │ │
+│  │  publish(event_type, payload) → subscribers         │ │
+│  └───┬──────┬──────┬──────┬──────┬──────┬──────┬──────┘ │
+│      │      │      │      │      │      │      │        │
+│  ┌───▼┐ ┌───▼┐ ┌───▼┐ ┌───▼┐ ┌───▼┐ ┌───▼┐ ┌───▼┐    │
+│  │Exec│ │Plan│ │Rsch│ │Fin │ │Ops │ │Eval│ │Repo│    │
+│  └────┘ └────┘ └────┘ └────┘ └────┘ └────┘ └────┘    │
+│                                                         │
+│  ┌─────────────────────────────────────────────────────┐│
+│  │              Consensus Engine                        ││
+│  │  Aggregates agent responses → ranked decisions      ││
+│  └─────────────────────────────────────────────────────┘│
+│                                                         │
+│  ┌──────────┐  ┌──────────┐  ┌──────────────────────┐  │
+│  │SQLAlchemy│  │  Memory  │  │  Observability       │  │
+│  │   ORM    │  │  Store   │  │  Logs │ Metrics │ Bus│  │
+│  └──────────┘  └──────────┘  └──────────────────────┘  │
+└─────────────────────────────────────────────────────────┘
+```
+
+## Agent System
+
+### Agent Types
+
+| Agent | Module | Responsibility |
+|---|---|---|
+| **Executive** | `executive_agent.py` | Goal decomposition, task assignment, high-level planning |
+| **Planner** | `planner_agent.py` | Step-by-step action plan generation |
+| **Research** | `research_agent.py` | Information gathering and analysis |
+| **Finance** | `finance_agent.py` | Financial analysis and budgeting |
+| **Operations** | `operations_agent.py` | Operational execution and monitoring |
+| **Evaluation** | `evaluation_agent.py` | Quality assessment and scoring |
+| **Reporting** | `reporting_agent.py` | Report generation and summarization |
+| **Memory** | `memory_agent.py` | Context retrieval and memory management |
+
+### Communication Flow
+
+1. **Executive** receives a goal → publishes `goal_created` event
+2. **Planner** subscribes → generates plan → publishes `plan_ready`
+3. **Research/Finance/Operations** execute plan steps → publish results
+4. **Evaluation** scores outputs → publishes `evaluation_complete`
+5. **Reporting** synthesizes results → publishes `report_ready`
+6. **Consensus Engine** aggregates multiple agent opinions when needed
+
+### Message Bus
+
+The `MessageBus` (`message_bus.py`) implements publish/subscribe:
+- Agents register handlers for specific event types
+- Events are delivered asynchronously via in-memory queue
+- Each event carries `event_type`, `source_agent_id`, and `payload`
+
+## Database
+
+### ORM Models (SQLAlchemy 2.0 async)
+
+| Model | Table | Key Relationships |
+|---|---|---|
+| `User` | `users` | Has many organizations, goals, tasks |
+| `Organization` | `organizations` | Has many projects, members |
+| `Project` | `projects` | Belongs to organization, has many goals |
+| `Goal` | `goals` | Has many tasks, belongs to project/user |
+| `Task` | `tasks` | Belongs to goal, assigned to agent |
+| `Agent` | `agents` | Represents an agent instance/config |
+| `Memory` | `memories` | Polymorphic memory entries (7 types) |
+| `Report` | `reports` | Generated reports with metrics |
+| `EvaluationResult` | `evaluation_results` | Agent output quality scores |
+| `Log` | `logs` | Request/event audit logs |
+| `Session` | `sessions` | User auth sessions |
+
+### Memory Types
+`CONVERSATION`, `LONG_TERM`, `KNOWLEDGE`, `EPISODIC`, `SEMANTIC`, `PROCEDURAL`, `INSIGHT`
+
+### Task Types
+`RESEARCH`, `ANALYSIS`, `GENERATION`, `EVALUATION`, `EXECUTION`, `REVIEW`, `TEST`, `VERIFICATION`
+
+## API Design
+
+- Base URL: `/api/v1`
+- Auth: JWT Bearer token (access + refresh)
+- All endpoints prefixed under versioned router
+- OpenAPI/Swagger docs at `/docs` (auto-generated by FastAPI)
+
+## Security
+
+- JWT tokens with configurable expiry (default: 30min access, 7 days refresh)
+- Passwords hashed with bcrypt
+- CORS restricted to configurable origins
+- Cross-user resource access returns 403
+- Expired/invalid tokens return 401
+
+## Technology Choices
+
+| Decision | Rationale |
+|---|---|
+| FastAPI over Flask | Native async, Pydantic integration, auto OpenAPI |
+| SQLAlchemy 2.0 async | Mature ORM with async support for PostgreSQL |
+| Google ADK | Framework for building multi-agent AI systems |
+| Next.js 15 | React framework with SSR, app router, API routes |
+| Radix UI | Accessible, unstyled primitive components |
