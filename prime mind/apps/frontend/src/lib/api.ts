@@ -1,10 +1,12 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+const REQUEST_TIMEOUT = 30000;
 
 interface RequestOptions {
   method?: string;
   body?: unknown;
   headers?: Record<string, string>;
   params?: Record<string, string | undefined>;
+  signal?: AbortSignal;
 }
 
 class ApiError extends Error {
@@ -32,23 +34,31 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
 
   const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
 
-  const response = await fetch(url, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: "Request failed" }));
-    throw new ApiError(error.detail || "Request failed", response.status);
+  try {
+    const response = await fetch(url, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: options.signal || controller.signal,
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ detail: "Request failed" }));
+      throw new ApiError(error.detail || "Request failed", response.status);
+    }
+
+    if (response.status === 204) return undefined as T;
+    return response.json();
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  if (response.status === 204) return undefined as T;
-  return response.json();
 }
 
 export const api = {
