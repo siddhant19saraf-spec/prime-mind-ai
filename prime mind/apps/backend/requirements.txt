@@ -17,5 +17,5 @@ python-pptx>=1.0.0
 markdown>=3.7.0
 opentelemetry-api>=1.27.0
 opentelemetry-sdk>=1.27.0
-opentelemetry-instrumentation-fastapi>=0.48b0
+opentelemetry-instrumentation-fastapi>=0.64b0
 python-dotenv>=1.0.0
